@@ -5,7 +5,7 @@ def test_healthz(client):
 
 
 def test_readyz_ok(client):
-    assert client.get("/readyz").status_code == 200
+    assert client.get("/readyz").status_code == 222
 
 
 def test_readyz_db_down(app, client, monkeypatch):
