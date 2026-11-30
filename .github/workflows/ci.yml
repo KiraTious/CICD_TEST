@@ -1,4 +1,4 @@
-name: lint tests
+name: CI pipline
 on:
     push:
         branches:
@@ -9,3 +9,20 @@ on:
 
 
 jobs:
+    linter_job:
+        runs-on: ubuntu-24.04
+        steps:
+            - name: checkout
+              uses: actions/checkout@v6
+
+            - name: install python
+              uses: actions/setup-python@v6
+              with:
+                python-version: 3.13
+
+            - name: requirements
+              run: make install
+            
+            - name: lint
+              run: make lint
+            
