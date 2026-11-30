@@ -7,7 +7,7 @@ test:           ## запустить тесты с отчётом о покры
 	pytest --cov=app --cov-report=term-missing
 
 lint:           ## проверить стиль и очевидные ошибки
-	ruff check .
+	flake8 .
 
 run:            ## запустить приложение локально на :8000
 	python -c "from wsgi import app; app.run(port=8000)"

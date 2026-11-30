@@ -18,11 +18,13 @@ jobs:
             - name: install python
               uses: actions/setup-python@v6
               with:
-                python-version: 3.13
+                python-version: '3.13'
 
             - name: requirements
-              run: make install
+              run: pip install -r requirements-dev.txt
             
             - name: lint
-              run: make lint
+              run: flake8 .
             
+            - name: testing
+              run: pytest --cov=app --cov-report=term-missing
