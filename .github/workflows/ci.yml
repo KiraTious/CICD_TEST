@@ -123,6 +123,7 @@ jobs:
               uses: docker/setup-buildx-action@v4
 
             - name: build docker containers
+              timeout-minutes: 10
               uses: docker/build-push-action@v7
               with:
                   context: .
@@ -133,3 +134,11 @@ jobs:
                   cache-to: type=gha,mode=max
                   tags: myapp:${{ github.sha }}
                   build-args: GIT_SHA=${{ github.sha }}
+
+            - name: running container
+              run: docker run -d --name taskboard -p 8000:8000 myapp:${{ github.sha }}
+
+            - name: wait for readiness
+              timeout-minutes: 3
+              run: curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://localhost:8000/readyz
+            
