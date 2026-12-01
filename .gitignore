@@ -22,4 +22,4 @@ Thumbs.db
 
 htmlcov/
 *.egg-info/
-*.log
+*.log# test 1
