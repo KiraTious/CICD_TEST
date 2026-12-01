@@ -3,14 +3,34 @@ on:
     push:
         branches:
             - '**'
+        paths-ignore:
+            - 'REQUIREMENTS.md'
+            - 'PLAN.md'
+            - 'Makefile'
+            - 'README.md'
+
     pull_request:
         branches:
             - '**'
+        paths-ignore:
+            - 'REQUIREMENTS.md'
+            - 'PLAN.md'
+            - 'Makefile'
+            - 'README.md'
 
+permissions:
+    contents: read
 
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+    
 jobs:
     linter_job:
         runs-on: ubuntu-24.04
+
+        timeout-minutes: 5
+
         steps:
             - name: checkout
               uses: actions/checkout@v6
@@ -19,12 +39,72 @@ jobs:
               uses: actions/setup-python@v6
               with:
                 python-version: '3.13'
+            
+            - name: caching requirements
+              uses: actions/cache@v6
+              with:
+                  path: ~/.cache/pip
+                  key: ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-lint-${{ hashFiles('requirements.txt', 'requirements-lint.txt') }}
+                  restore-keys: |
+                      ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-lint-
+                      ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-
 
             - name: requirements
-              run: pip install -r requirements-dev.txt
+              timeout-minutes: 1
+              run: pip install -r requirements-lint.txt
             
             - name: lint
-              run: flake8 .
+              run: flake8 . --output-file=flake8-report.txt --tee
+
+            - name: report about lint
+              if: failure()
+              uses: actions/upload-artifact@v6
+              with:
+                  name: flake8 report
+                  path: flake8-report.txt
+                  retention-days: 7
+
+
+
+    test_job:
+        runs-on: ubuntu-24.04
+
+        timeout-minutes: 10
+
+        strategy:
+            fail-fast: false
+            matrix:
+                python-version: ['3.11', '3.12', '3.13', '3.14']
+
+        steps:
+            - name: checkout
+              uses: actions/checkout@v6
+
+            - name: install python
+              uses: actions/setup-python@v6
+              with:
+                python-version: ${{ matrix.python-version }}
             
-            - name: testing
-              run: pytest --cov=app --cov-report=term-missing
+            - name: caching requirements
+              uses: actions/cache@v6
+              with: 
+                path: ~/.cache/pip
+                key: ${{ runner.os }}-${{ runner.arch }}-python-${{ matrix.python-version }}-pip-dev-${{ hashFiles('requirements.txt', 'requirements-dev.txt') }}
+                restore-keys: |
+                    ${{ runner.os }}-${{ runner.arch }}-python-${{ matrix.python-version }}-pip-dev-
+                    ${{ runner.os }}-${{ runner.arch }}-python-${{ matrix.python-version }}-pip-
+            
+            - name: installing requirements
+              timeout-minutes: 2
+              run: pip install -r requirements-dev.txt
+
+            - name: running tests
+              run: pytest --cov=app --cov-report=term-missing --cov-report=html
+
+            - name: report about tests
+              if: always()
+              uses: actions/upload-artifact@v6
+              with:
+                  name: coverage report ${{ matrix.python-version }}
+                  path: htmlcov/
+                  retention-days: 7

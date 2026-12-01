@@ -1,5 +1,3 @@
-# Узкие права для «деплоера» (то, что обсуждали про push-модель):
-# только читать и менять Deployment'ы в namespace taskboard, больше ничего.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -17,7 +15,7 @@ rules:
     verbs: ["get", "list", "watch", "patch"]
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["get", "list", "watch"]   # нужно для `kubectl rollout status`
+    verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
