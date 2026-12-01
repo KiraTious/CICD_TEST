@@ -140,5 +140,24 @@ jobs:
 
             - name: wait for readiness
               timeout-minutes: 3
-              run: curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://localhost:8000/readyz
+              run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/readyz
+
+            - name: Collect Docker logs
+              if: failure()
+              run: |
+                  mkdir -p docker-reports
+                  docker ps -a 2>&1 | tee docker-reports/containers.txt
+                  docker logs taskboard 2>&1 | tee docker-reports/logs.txt
+
+            - name: Upload Docker reports
+              if: failure()
+              uses: actions/upload-artifact@v6
+              with:
+                  name: docker-report
+                  path: docker-reports/
+                  retention-days: 7
+
+            - name: Remove container
+              if: always()
+              run: docker rm -f taskboard
             
