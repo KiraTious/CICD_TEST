@@ -142,6 +142,33 @@ jobs:
               timeout-minutes: 3
               run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/readyz
 
+            
+            
+            - name: install python for smoke tests
+              uses: actions/setup-python@v6
+              with:
+                  python-version: '3.13'
+              
+            - name: add cache for requirements
+              uses: actions/cache@v6
+              with:
+                  path: ~/.cache/pip
+                  key: ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-dev-${{ hashFiles('requirements.txt', 'requirements-dev.txt') }} 
+                  restore-keys: |
+                      ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-dev-
+                      ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-
+              
+            - name: installing requirements
+              timeout-minutes: 2
+              run: pip install -r requirements-dev.txt
+
+            - name: run smoke tests
+              timeout-minutes: 2
+              run: pytest -m smoke
+              env:
+                SMOKE_URL: "http://localhost:8000"
+                EXPECTED_VERSION: ${{ github.sha }}
+            
             - name: Collect Docker logs
               if: failure()
               run: |
@@ -156,8 +183,7 @@ jobs:
                   name: docker-report
                   path: docker-reports/
                   retention-days: 7
-
+            
             - name: Remove container
               if: always()
               run: docker rm -f taskboard
-            
