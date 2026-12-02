@@ -132,18 +132,16 @@ jobs:
                   load: true
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
-                  tags: myapp:${{ github.sha }}
+                  tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
                   build-args: GIT_SHA=${{ github.sha }}
 
             - name: running container
-              run: docker run -d --name taskboard -p 8000:8000 myapp:${{ github.sha }}
+              run: docker run -d --name taskboard -p 8000:8000 ghcr.io/${{ github.repository }}:${{ github.sha }}
 
             - name: wait for readiness
               timeout-minutes: 3
               run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/readyz
 
-            
-            
             - name: install python for smoke tests
               uses: actions/setup-python@v6
               with:
@@ -184,6 +182,49 @@ jobs:
                   path: docker-reports/
                   retention-days: 7
             
+            - name: save docker image
+              if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+              run: docker save -o myapp-${{ github.sha }}.tar ghcr.io/${{ github.repository }}:${{ github.sha }}
+
+            - name: collect docker image
+              if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+              uses: actions/upload-artifact@v6
+              with:
+                  path: ./myapp-${{ github.sha }}.tar
+                  name: myapp-${{ github.sha }}
+                  retention-days: 7
+
             - name: Remove container
               if: always()
               run: docker rm -f taskboard
+
+
+    push_to_regisry_job:
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-22.04
+        
+        permissions:
+            contents: read
+            packages: write
+
+        needs: [docker_build_job]
+        timeout-minutes: 10
+
+        steps: 
+          - name: load docker artifact
+            uses: actions/download-artifact@v6
+            with:
+                name: myapp-${{ github.sha }}
+
+          - name: load docker image
+            run: docker load -i myapp-${{ github.sha }}.tar
+
+          - name: login into docker registry
+            uses: docker/login-action@v4
+            with:
+                registry: ghcr.io
+                username: ${{ github.actor }}
+                password: ${{ secrets.GITHUB_TOKEN }}
+          
+          - name: push image into registry
+            run: docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
