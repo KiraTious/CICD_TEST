@@ -122,6 +122,13 @@ jobs:
             - name: setup docker buildx
               uses: docker/setup-buildx-action@v4
 
+            - name: setting tag for lowercase for docker
+              id: image_tag
+              env:
+                  TAG: "ghcr.io/${{ github.repository }}:${{ github.sha }}"
+              run: |
+                  echo "IMAGE_TAG=${TAG,,}" >> ${GITHUB_ENV}
+              
             - name: build docker containers
               timeout-minutes: 10
               uses: docker/build-push-action@v7
@@ -132,11 +139,11 @@ jobs:
                   load: true
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
-                  tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+                  tags: ${{ steps.image_tag.outputs.IMAGE_TAG }}
                   build-args: GIT_SHA=${{ github.sha }}
 
             - name: running container
-              run: docker run -d --name taskboard -p 8000:8000 ghcr.io/${{ github.repository }}:${{ github.sha }}
+              run: docker run -d --name taskboard -p 8000:8000 ${{ steps.image_tag.outputs.IMAGE_TAG }}
 
             - name: wait for readiness
               timeout-minutes: 3
@@ -182,9 +189,10 @@ jobs:
                   path: docker-reports/
                   retention-days: 7
             
+
             - name: save docker image
               if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-              run: docker save -o myapp-${{ github.sha }}.tar ghcr.io/${{ github.repository }}:${{ github.sha }}
+              run: docker save -o myapp-${{ github.sha }}.tar ${{ steps.image_tag.outputs.IMAGE_TAG }}
 
             - name: collect docker image
               if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -226,5 +234,12 @@ jobs:
                 username: ${{ github.actor }}
                 password: ${{ secrets.GITHUB_TOKEN }}
           
+          - name: setting to lowercase docker tag
+            id: image_tag
+            env:
+                TAG: "ghcr.io/${{ github.repository }}:${{ github.sha }}"
+            run: |
+                echo "IMAGE_TAG=${TAG,,}" >> ${GITHUB_ENV}
+
           - name: push image into registry
-            run: docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
+            run: docker push ${{ steps.image_tag.outputs.IMAGE_TAG }}
