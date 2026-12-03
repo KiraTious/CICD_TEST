@@ -249,7 +249,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
         permissions:
-            contents: read
+            contents: write
 
         needs: [push_to_regisry_job]
         
