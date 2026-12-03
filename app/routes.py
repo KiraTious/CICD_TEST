@@ -83,3 +83,12 @@ def delete_task(task_id: int):
     if cur.rowcount == 0:
         return jsonify(error="not found"), 404
     return "", 204
+
+
+@bp.get("/cd-test")
+def cd_test():
+    return jsonify(
+        status="ok",
+        message="Argo CD automatic deployment works!",
+        release="cd-test-v2",
+    )
