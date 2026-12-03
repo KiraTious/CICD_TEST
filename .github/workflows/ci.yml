@@ -122,6 +122,12 @@ jobs:
             - name: setup docker buildx
               uses: docker/setup-buildx-action@v4
 
+            - name: setting tag for lowercase for docker
+              env:
+                  TAG: "ghcr.io/${{ github.repository }}:${{ github.sha }}"
+              run: |
+                  echo "IMAGE_TAG=${TAG,,}" >> ${GITHUB_ENV}
+              
             - name: build docker containers
               timeout-minutes: 10
               uses: docker/build-push-action@v7
@@ -132,16 +138,41 @@ jobs:
                   load: true
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
-                  tags: myapp:${{ github.sha }}
+                  tags: ${{ env.IMAGE_TAG }}
                   build-args: GIT_SHA=${{ github.sha }}
 
             - name: running container
-              run: docker run -d --name taskboard -p 8000:8000 myapp:${{ github.sha }}
+              run: docker run -d --name taskboard -p 8000:8000 ${{ env.IMAGE_TAG }}
 
             - name: wait for readiness
               timeout-minutes: 3
               run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/readyz
 
+            - name: install python for smoke tests
+              uses: actions/setup-python@v6
+              with:
+                  python-version: '3.13'
+              
+            - name: add cache for requirements
+              uses: actions/cache@v6
+              with:
+                  path: ~/.cache/pip
+                  key: ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-dev-${{ hashFiles('requirements.txt', 'requirements-dev.txt') }} 
+                  restore-keys: |
+                      ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-dev-
+                      ${{ runner.os }}-${{ runner.arch }}-python-3.13-pip-
+              
+            - name: installing requirements
+              timeout-minutes: 2
+              run: pip install -r requirements-dev.txt
+
+            - name: run smoke tests
+              timeout-minutes: 2
+              run: pytest -m smoke
+              env:
+                SMOKE_URL: "http://localhost:8000"
+                EXPECTED_VERSION: ${{ github.sha }}
+            
             - name: Collect Docker logs
               if: failure()
               run: |
@@ -156,8 +187,57 @@ jobs:
                   name: docker-report
                   path: docker-reports/
                   retention-days: 7
+            
+
+            - name: save docker image
+              if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+              run: docker save -o myapp-${{ github.sha }}.tar ${{ env.IMAGE_TAG }}
+
+            - name: collect docker image
+              if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+              uses: actions/upload-artifact@v6
+              with:
+                  path: ./myapp-${{ github.sha }}.tar
+                  name: myapp-${{ github.sha }}
+                  retention-days: 7
 
             - name: Remove container
               if: always()
               run: docker rm -f taskboard
-            
+
+
+    push_to_regisry_job:
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-22.04
+        
+        permissions:
+            contents: read
+            packages: write
+
+        needs: [docker_build_job]
+        timeout-minutes: 10
+
+        steps: 
+          - name: load docker artifact
+            uses: actions/download-artifact@v6
+            with:
+                name: myapp-${{ github.sha }}
+
+          - name: load docker image
+            run: docker load -i myapp-${{ github.sha }}.tar
+
+          - name: login into docker registry
+            uses: docker/login-action@v4
+            with:
+                registry: ghcr.io
+                username: ${{ github.actor }}
+                password: ${{ secrets.GITHUB_TOKEN }}
+          
+          - name: setting to lowercase docker tag
+            env:
+                TAG: "ghcr.io/${{ github.repository }}:${{ github.sha }}"
+            run: |
+                echo "IMAGE_TAG=${TAG,,}" >> ${GITHUB_ENV}
+
+          - name: push image into registry
+            run: docker push ${{ env.IMAGE_TAG }}
