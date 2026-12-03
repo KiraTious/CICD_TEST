@@ -11,4 +11,4 @@ resources:
 images:
 - name: ghcr.io/CHANGE_ME/taskboard
   newName: ghcr.io/kiratious/cicd_test
-  newTag: e8f19c777a890641230b4b6d1c098df219914033
+  newTag: ec9a0e8721cf6b5e0c9dd2d95b52b17526a450f1
